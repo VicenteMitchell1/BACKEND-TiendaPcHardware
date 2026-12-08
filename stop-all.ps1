@@ -1,10 +1,10 @@
 ﻿# ==============================================================================
-# Detiene los microservicios iniciados con start-all.ps1 (puertos 8080-8085).
+# Detiene los microservicios iniciados con start-all.ps1 (puertos 8080-8085 y Eureka en 8761).
 # Sólo termina procesos Java: no afecta otros programas que usen esos puertos.
 # ==============================================================================
-$ports = 8080..8085
+$ports = @(8080..8085) + 8761
 
-Write-Host "Deteniendo microservicios en puertos 8080-8085..." -ForegroundColor Yellow
+Write-Host "Deteniendo microservicios en puertos 8080-8085 y Eureka (8761)..." -ForegroundColor Yellow
 foreach ($port in $ports) {
     $conns = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
     foreach ($procId in ($conns.OwningProcess | Sort-Object -Unique)) {

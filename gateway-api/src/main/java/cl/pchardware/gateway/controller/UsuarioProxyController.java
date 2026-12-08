@@ -29,7 +29,7 @@ public class UsuarioProxyController {
 
     private final ProxyService proxy;
 
-    @Value("${services.usuario-url:http://localhost:8081}")
+    @Value("${services.usuario-url:http://usuario-service}")
     private String usuarioUrl;
 
     @GetMapping

@@ -20,7 +20,7 @@ public class CategoriaClient {
 
     private final RestTemplate restTemplate;
 
-    @Value("${services.categoria-url:http://localhost:8082}")
+    @Value("${services.categoria-url:http://categoria-service}")
     private String categoriaUrl;
 
     /** Devuelve el nombre de la categoría; 400 si no existe y 503 si categoria-service no responde. */

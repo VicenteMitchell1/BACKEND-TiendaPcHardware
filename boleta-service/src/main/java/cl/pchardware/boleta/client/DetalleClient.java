@@ -30,7 +30,7 @@ public class DetalleClient {
 
     private final RestTemplate restTemplate;
 
-    @Value("${services.detalle-url:http://localhost:8085}")
+    @Value("${services.detalle-url:http://detalle-service}")
     private String detalleUrl;
 
     public List<DetalleBoletaDTO> findByBoletaId(Long idBoleta) {

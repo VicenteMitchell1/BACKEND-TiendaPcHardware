@@ -7,6 +7,10 @@ server:
 spring:
   application:
     name: usuario-service
+  cloud:
+    loadbalancer:
+      cache:
+        ttl: 5s   # instancias de Eureka en caché sólo 5 s (por defecto 35 s)
   profiles:
     active: dev
   jpa:
@@ -19,6 +23,17 @@ spring:
 # Obligatoria: se define con la variable de entorno INTERNAL_API_KEY (ver .env.example).
 internal:
   api-key: ${INTERNAL_API_KEY:}
+
+# Registro en Eureka: el servicio se anuncia con su spring.application.name y ubica a los demás por nombre.
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    registry-fetch-interval-seconds: 5   # el registro local se refresca cada 5 s (por defecto 30)
+  instance:
+    prefer-ip-address: true              # en Docker se anuncia la IP del contenedor
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30
 
 springdoc:
   api-docs:

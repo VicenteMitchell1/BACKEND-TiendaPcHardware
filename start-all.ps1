@@ -1,5 +1,6 @@
 ﻿# ==============================================================================
-# Inicia los 6 microservicios en segundo plano SIN Docker (perfil dev, base H2 en memoria).
+# Inicia el servidor Eureka y los 6 microservicios en segundo plano SIN Docker (perfil dev, base H2 en memoria).
+# Eureka arranca primero: los demás se registran en él y se ubican entre sí por nombre.
 # Requisitos: .\build-all.ps1 ejecutado antes y JDK 21. Los secretos se leen de .env
 # (si no existe, se genera con setup-env.ps1). Logs en la carpeta logs\.
 # ==============================================================================
@@ -15,6 +16,7 @@ Get-Content $envFile | Where-Object { $_ -match '^\s*[A-Z_]+=' } | ForEach-Objec
 }
 
 $services = @(
+    @{ Name = "eureka-server";     Port = 8761 },
     @{ Name = "usuario-service";   Port = 8081 },
     @{ Name = "categoria-service"; Port = 8082 },
     @{ Name = "producto-service";  Port = 8083 },
@@ -36,6 +38,13 @@ foreach ($s in $services) {
     Write-Host "Iniciando $($s.Name) en puerto $($s.Port)..." -ForegroundColor Yellow
     Start-Process -FilePath $java -ArgumentList "-jar", "`"$jar`"" -WindowStyle Hidden `
         -RedirectStandardOutput (Join-Path $logs "$($s.Name).log") -RedirectStandardError (Join-Path $logs "$($s.Name).err.log")
+    if ($s.Name -eq "eureka-server") {
+        # El registro debe estar arriba antes de que los servicios intenten registrarse
+        $hasta = (Get-Date).AddSeconds(60)
+        while (-not (Get-NetTCPConnection -LocalPort 8761 -State Listen -ErrorAction SilentlyContinue) -and (Get-Date) -lt $hasta) {
+            Start-Sleep -Milliseconds 500
+        }
+    }
 }
 
 # 2. Espera activa hasta que cada puerto responda (máximo 120 s)
@@ -59,4 +68,5 @@ if ($estado.Activo -contains $false) {
 } else {
     Write-Host "Todos los microservicios están activos." -ForegroundColor Green
     Write-Host "API Gateway: http://localhost:8080   Swagger: http://localhost:8080/swagger-ui.html" -ForegroundColor Green
+    Write-Host "Eureka: http://localhost:8761 (los servicios tardan unos segundos en aparecer registrados)" -ForegroundColor Green
 }

@@ -32,7 +32,7 @@ public class DetalleProxyController {
 
     private final ProxyService proxy;
 
-    @Value("${services.detalle-url:http://localhost:8085}")
+    @Value("${services.detalle-url:http://detalle-service}")
     private String detalleUrl;
 
     @GetMapping

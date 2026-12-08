@@ -29,7 +29,7 @@ public class CuponProxyController {
 
     private final ProxyService proxy;
 
-    @Value("${services.boleta-url:http://localhost:8084}")
+    @Value("${services.boleta-url:http://boleta-service}")
     private String boletaUrl;
 
     @GetMapping
