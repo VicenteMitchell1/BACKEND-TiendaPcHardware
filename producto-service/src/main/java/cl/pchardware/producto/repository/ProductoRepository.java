@@ -15,6 +15,11 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
     List<Producto> findByActivoTrue();
     long countByIdCategoria(Long idCategoria);
 
+    /** Productos activos con stock igual o inferior a su stock crítico, los más urgentes primero. */
+    @Query("SELECT p FROM Producto p WHERE p.activo = true AND p.stockCritico IS NOT NULL " +
+           "AND p.stock <= p.stockCritico ORDER BY p.stock ASC, p.nombre ASC")
+    List<Producto> findCriticos();
+
     /**
      * Descuento atómico: la base de datos comprueba el stock y lo resta en una sola sentencia,
      * bloqueando la fila. Dos compras simultáneas nunca pueden vender la misma unidad.

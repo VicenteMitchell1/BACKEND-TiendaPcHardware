@@ -52,6 +52,12 @@ public class BoletaController {
         return service.findMisBoletas(usuario);
     }
 
+    @GetMapping("/usuario/{idUsuario}")
+    @Operation(summary = "Historial de compras de un usuario (ADMIN)")
+    public List<BoletaResponse> findByUsuario(@PathVariable Long idUsuario, @Parameter(hidden = true) UsuarioActual usuario) {
+        return service.findByUsuario(idUsuario, usuario);
+    }
+
     @PostMapping
     @Operation(summary = "Emitir nueva boleta: montos calculados en el servidor y descuento atómico de stock")
     public ResponseEntity<BoletaResponse> create(@Valid @RequestBody BoletaRequest request,

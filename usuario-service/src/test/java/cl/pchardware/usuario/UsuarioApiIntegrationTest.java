@@ -79,7 +79,8 @@ class UsuarioApiIntegrationTest {
     @DisplayName("Registro con email duplicado -> 409")
     void registroDuplicado() throws Exception {
         mvc.perform(post("/interno/usuarios/register").header(KEY, VALOR).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"admin@duoc.cl\",\"password\":\"1234\",\"nombre\":\"X\"}"))
+                        .content("{\"email\":\"admin@duoc.cl\",\"password\":\"1234\",\"nombre\":\"X\","
+                                + "\"region\":\"Región de Coquimbo\",\"comuna\":\"Ovalle\",\"direccion\":\"Calle 1\"}"))
                 .andExpect(status().isConflict());
     }
 }

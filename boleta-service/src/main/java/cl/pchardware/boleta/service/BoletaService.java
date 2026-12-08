@@ -71,6 +71,13 @@ public class BoletaService {
         return conDetalles(boletaRepository.findByIdUsuarioOrderByFechaEmisionDesc(usuario.id()));
     }
 
+    /** Historial de compras de un usuario (Anexo 1, Figura 10: Usuario → Historial de compras). Sólo ADMIN. */
+    @Transactional(readOnly = true)
+    public List<BoletaResponse> findByUsuario(Long idUsuario, UsuarioActual usuario) {
+        exigirAdmin(usuario);
+        return conDetalles(boletaRepository.findByIdUsuarioOrderByFechaEmisionDesc(idUsuario));
+    }
+
     // ------------------------------------------------------------------ compra
 
     /**

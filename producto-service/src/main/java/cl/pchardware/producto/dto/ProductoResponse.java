@@ -14,6 +14,9 @@ public class ProductoResponse {
     private Integer precio;
     private Integer precioAnterior;
     private Integer stock;
+    private Integer stockCritico;
+    /** true si tiene stock crítico definido y el stock es igual o inferior a él. */
+    private Boolean critico;
     private String imagen;
     private Boolean esOferta;
     private Integer porcentajeDescuento;

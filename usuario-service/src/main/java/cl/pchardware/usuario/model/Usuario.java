@@ -3,6 +3,8 @@ package cl.pchardware.usuario.model;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.time.LocalDate;
+
 @Entity
 @Table(name = "USUARIO")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
@@ -35,4 +37,19 @@ public class Usuario {
     @Column(name = "activo", nullable = false)
     @Builder.Default
     private Boolean activo = true;
+
+    /** Opcional (Anexo 1). */
+    @Column(name = "fecha_nacimiento")
+    private LocalDate fechaNacimiento;
+
+    // Domicilio: obligatorio al crear o registrar una cuenta. Las columnas admiten NULL para no
+    // invalidar las cuentas creadas antes de que existieran estos campos.
+    @Column(name = "region", length = 100)
+    private String region;
+
+    @Column(name = "comuna", length = 100)
+    private String comuna;
+
+    @Column(name = "direccion", length = 300)
+    private String direccion;
 }

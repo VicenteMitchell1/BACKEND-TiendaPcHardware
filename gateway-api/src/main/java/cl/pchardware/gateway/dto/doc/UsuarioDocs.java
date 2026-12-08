@@ -6,7 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public final class UsuarioDocs {
     private UsuarioDocs() {}
 
-    @Schema(name = "UsuarioRequest", description = "La contraseña es obligatoria al crear y no se acepta al editar")
+    @Schema(name = "UsuarioRequest", description = "La contraseña y el domicilio son obligatorios al crear. Al editar no se acepta contraseña y un domicilio ausente se conserva")
     public record Request(
             @Schema(example = "vendedor2@duoc.cl", requiredMode = Schema.RequiredMode.REQUIRED) String email,
             @Schema(example = "clave123", minLength = 4) String password,
@@ -14,7 +14,11 @@ public final class UsuarioDocs {
             @Schema(example = "Rojas") String apellido,
             @Schema(example = "19876543-2") String rut,
             @Schema(example = "VENDEDOR", allowableValues = {"ADMIN", "VENDEDOR", "CLIENTE"}) String rol,
-            @Schema(example = "true") Boolean activo) {}
+            @Schema(example = "true") Boolean activo,
+            @Schema(example = "2003-03-05", description = "Opcional, anterior a hoy") String fechaNacimiento,
+            @Schema(example = "Región Metropolitana de Santiago", requiredMode = Schema.RequiredMode.REQUIRED) String region,
+            @Schema(example = "Puente Alto", description = "Debe pertenecer a la región", requiredMode = Schema.RequiredMode.REQUIRED) String comuna,
+            @Schema(example = "Av. Concha y Toro 1340", maxLength = 300, requiredMode = Schema.RequiredMode.REQUIRED) String direccion) {}
 
     @Schema(name = "Usuario")
     public record Response(
@@ -24,13 +28,21 @@ public final class UsuarioDocs {
             @Schema(example = "Vendedor") String apellido,
             @Schema(example = "33333333-3") String rut,
             @Schema(example = "VENDEDOR") String rol,
-            @Schema(example = "true") Boolean activo) {}
+            @Schema(example = "true") Boolean activo,
+            @Schema(example = "2003-03-05") String fechaNacimiento,
+            @Schema(example = "Región Metropolitana de Santiago") String region,
+            @Schema(example = "Puente Alto") String comuna,
+            @Schema(example = "Av. Concha y Toro 1340") String direccion) {}
 
     @Schema(name = "PerfilRequest", description = "Datos que el usuario puede cambiar de su propia cuenta")
     public record Perfil(
             @Schema(example = "alumno@duoc.cl", requiredMode = Schema.RequiredMode.REQUIRED) String email,
             @Schema(example = "Alumno", requiredMode = Schema.RequiredMode.REQUIRED) String nombre,
-            @Schema(example = "Duoc") String apellido) {}
+            @Schema(example = "Duoc") String apellido,
+            @Schema(example = "2003-03-05", description = "Opcional, anterior a hoy") String fechaNacimiento,
+            @Schema(example = "Región Metropolitana de Santiago", description = "Si se envía alguno de los 3 campos del domicilio, se exigen los 3") String region,
+            @Schema(example = "Puente Alto", description = "Debe pertenecer a la región") String comuna,
+            @Schema(example = "Av. Concha y Toro 1340", maxLength = 300) String direccion) {}
 
     @Schema(name = "CambioPasswordRequest")
     public record CambioPassword(

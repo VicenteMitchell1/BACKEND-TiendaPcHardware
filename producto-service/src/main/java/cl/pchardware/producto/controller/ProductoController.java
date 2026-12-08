@@ -33,6 +33,10 @@ public class ProductoController {
     @Operation(summary = "Listar solo productos activos")
     public List<ProductoResponse> findActivos() { return service.findActivos(); }
 
+    @GetMapping("/criticos")
+    @Operation(summary = "Listar productos activos con stock igual o inferior a su stock crítico")
+    public List<ProductoResponse> findCriticos() { return service.findCriticos(); }
+
     @GetMapping("/{id}")
     @Operation(summary = "Obtener producto por ID")
     public ProductoResponse findById(@PathVariable Long id) { return service.findById(id); }
