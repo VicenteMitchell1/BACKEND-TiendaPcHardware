@@ -36,7 +36,7 @@ public class DataInitializer implements CommandLineRunner {
                 .estado("PAGADA")
                 .nombreCliente("Panchito Gamer")
                 .emailCliente("pancho@gmail.com")
-                .rutCliente("18555444-3")
+                .rutCliente("18555444-9")
                 .direccionEnvio("Av. Providencia 1234, Depto 402")
                 .comuna("Providencia")
                 .region("Región Metropolitana de Santiago")

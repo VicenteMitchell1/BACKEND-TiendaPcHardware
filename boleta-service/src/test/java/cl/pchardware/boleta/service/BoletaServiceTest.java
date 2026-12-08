@@ -177,6 +177,17 @@ class BoletaServiceTest {
     }
 
     @Test
+    @DisplayName("Historial de compras de un usuario: sólo ADMIN; VENDEDOR y CLIENTE -> 403")
+    void historialComprasDeUsuario() {
+        when(repo.findByIdUsuarioOrderByFechaEmisionDesc(5L)).thenReturn(List.of(boleta(7, 5, "PAGADA"), boleta(3, 5, "ENVIADA")));
+        when(detalleClient.findByBoletaIds(anyList())).thenReturn(Map.of());
+
+        assertThat(service.findByUsuario(5L, ADMIN)).extracting("numeroBoleta").containsExactly("BOL-7", "BOL-3");
+        assertThatThrownBy(() -> service.findByUsuario(5L, VENDEDOR)).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.findByUsuario(5L, CLIENTE)).isInstanceOf(ForbiddenException.class);
+    }
+
+    @Test
     @DisplayName("Anular una boleta repone el stock de sus productos")
     void anularRepone() {
         when(repo.findById(1L)).thenReturn(Optional.of(boleta(1, 5, "PAGADA")));

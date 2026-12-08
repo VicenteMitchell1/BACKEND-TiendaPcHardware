@@ -52,6 +52,12 @@ class UsuarioServiceTest {
         service = new UsuarioService(repo, historialRepo, encoder);
     }
 
+    private static void conDomicilio(UsuarioRequest req) {
+        req.setRegion("Región Metropolitana de Santiago");
+        req.setComuna("Maipú");
+        req.setDireccion("Av. Pajaritos 2450");
+    }
+
     private Usuario usuario(String email, String clave, Rol rol, boolean activo) {
         return Usuario.builder().id(1L).email(email).passwordHash(encoder.encode(clave))
                 .nombre("Test").rol(rol).activo(activo).build();
@@ -110,6 +116,7 @@ class UsuarioServiceTest {
         req.setEmail("Admin@Duoc.cl");
         req.setPassword("clave");
         req.setNombre("X");
+        conDomicilio(req);
         assertThatThrownBy(() -> service.create(req, ADMIN)).isInstanceOf(ConflictException.class);
     }
 
@@ -121,6 +128,7 @@ class UsuarioServiceTest {
         req.setPassword("clave");
         req.setNombre("N");
         req.setRol("SUPERADMIN");
+        conDomicilio(req);
         assertThatThrownBy(() -> service.create(req, ADMIN)).isInstanceOf(BadRequestException.class).hasMessageContaining("Rol inválido");
     }
 
@@ -132,6 +140,7 @@ class UsuarioServiceTest {
         req.setPassword("secreta");
         req.setNombre("Vendedora");
         req.setRol("vendedor");
+        conDomicilio(req);
 
         service.create(req, ADMIN);
 
@@ -149,6 +158,9 @@ class UsuarioServiceTest {
         req.setEmail("cliente@test.cl");
         req.setPassword("1234");
         req.setNombre("Cliente");
+        req.setRegion("Región de Valparaíso");
+        req.setComuna("Viña del Mar");
+        req.setDireccion("Calle Valparaíso 750");
 
         UsuarioInternalDTO dto = service.register(req);
 
@@ -222,7 +234,7 @@ class UsuarioServiceTest {
     @DisplayName("Nadie puede cambiar el RUT (ni el ADMIN); reenviar el mismo RUT sí se acepta")
     void rutInmutable() {
         Usuario u = usuario("a@duoc.cl", "x", Rol.CLIENTE, true);
-        u.setRut("18555444-3");
+        u.setRut("18555444-9");
         when(repo.findById(1L)).thenReturn(Optional.of(u));
         UsuarioRequest cambio = new UsuarioRequest();
         cambio.setEmail("a@duoc.cl");
@@ -235,9 +247,9 @@ class UsuarioServiceTest {
         UsuarioRequest mismo = new UsuarioRequest();
         mismo.setEmail("a@duoc.cl");
         mismo.setNombre("A");
-        mismo.setRut(" 18555444-3 ");
+        mismo.setRut(" 18555444-9 ");
         mismo.setActivo(false);
-        assertThat(service.update(1L, mismo, ADMIN).getRut()).isEqualTo("18555444-3");
+        assertThat(service.update(1L, mismo, ADMIN).getRut()).isEqualTo("18555444-9");
     }
 
     @Test
@@ -301,5 +313,96 @@ class UsuarioServiceTest {
     @DisplayName("Sin sesión no se puede consultar ni editar el perfil -> 401")
     void perfilSinSesion() {
         assertThatThrownBy(() -> service.perfil(UsuarioActual.ANONIMO)).isInstanceOf(UnauthorizedException.class);
+    }
+
+    // ------------------------------------------------------------------ fecha de nacimiento y domicilio (Anexo 1)
+
+    @Test
+    @DisplayName("Crear o registrar sin domicilio -> 400 y no se guarda nada")
+    void crearSinDomicilio() {
+        UsuarioRequest req = new UsuarioRequest();
+        req.setEmail("sin@duoc.cl");
+        req.setPassword("clave");
+        req.setNombre("Sin");
+        assertThatThrownBy(() -> service.create(req, ADMIN)).isInstanceOf(BadRequestException.class).hasMessageContaining("región");
+
+        conDomicilio(req);
+        req.setDireccion("   ");
+        assertThatThrownBy(() -> service.create(req, ADMIN)).isInstanceOf(BadRequestException.class).hasMessageContaining("dirección");
+
+        RegisterRequest reg = new RegisterRequest();
+        reg.setEmail("sin@test.cl");
+        reg.setPassword("1234");
+        reg.setNombre("Sin");
+        assertThatThrownBy(() -> service.register(reg)).isInstanceOf(BadRequestException.class);
+        verify(repo, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Comuna de otra región -> 400; región y comuna se guardan con el nombre oficial")
+    void comunaDeOtraRegion() {
+        UsuarioRequest req = new UsuarioRequest();
+        req.setEmail("dom@duoc.cl");
+        req.setPassword("clave");
+        req.setNombre("Dom");
+        req.setRegion("Región Metropolitana de Santiago");
+        req.setComuna("Viña del Mar");
+        req.setDireccion("Calle 1");
+        assertThatThrownBy(() -> service.create(req, ADMIN)).isInstanceOf(BadRequestException.class).hasMessageContaining("no pertenece");
+
+        req.setRegion("  región de valparaíso ");
+        req.setComuna("viña del mar");
+        req.setFechaNacimiento(java.time.LocalDate.of(2000, 1, 15));
+        service.create(req, ADMIN);
+        ArgumentCaptor<Usuario> captor = ArgumentCaptor.forClass(Usuario.class);
+        verify(repo).save(captor.capture());
+        assertThat(captor.getValue().getRegion()).isEqualTo("Región de Valparaíso");
+        assertThat(captor.getValue().getComuna()).isEqualTo("Viña del Mar");
+        assertThat(captor.getValue().getFechaNacimiento()).isEqualTo(java.time.LocalDate.of(2000, 1, 15));
+    }
+
+    @Test
+    @DisplayName("Editar sin enviar domicilio lo conserva (cuentas antiguas y clientes que no lo envían)")
+    void editarSinDomicilioLoConserva() {
+        Usuario u = usuario("a@duoc.cl", "x", Rol.CLIENTE, true);
+        u.setRegion("Región de Coquimbo");
+        u.setComuna("La Serena");
+        u.setDireccion("Av. del Mar 100");
+        when(repo.findById(1L)).thenReturn(Optional.of(u));
+        UsuarioRequest req = new UsuarioRequest();
+        req.setEmail("a@duoc.cl");
+        req.setNombre("Test");
+
+        var r = service.update(1L, req, ADMIN);
+
+        assertThat(r.getComuna()).isEqualTo("La Serena");
+        assertThat(r.getDireccion()).isEqualTo("Av. del Mar 100");
+    }
+
+    @Test
+    @DisplayName("El usuario cambia su domicilio en Mi perfil; el historial registra el antes y el después")
+    void perfilCambiaDomicilio() {
+        Usuario u = usuario("yo@duoc.cl", "1234", Rol.CLIENTE, true);
+        u.setRegion("Región Metropolitana de Santiago");
+        u.setComuna("Santiago");
+        u.setDireccion("Calle Antigua 1");
+        when(repo.findById(1L)).thenReturn(Optional.of(u));
+        PerfilRequest req = new PerfilRequest();
+        req.setEmail("yo@duoc.cl");
+        req.setNombre("Test");
+        req.setRegion("Región del Biobío");
+        req.setComuna("Concepción");
+        req.setDireccion("Calle Nueva 2");
+
+        var r = service.actualizarPerfil(new UsuarioActual(1L, "yo@duoc.cl", "CLIENTE"), req);
+
+        assertThat(r.getRegion()).isEqualTo("Región del Biobío");
+        assertThat(r.getComuna()).isEqualTo("Concepción");
+        HistorialUsuario h = ultimoHistorial();
+        assertThat(h.getDetalle()).contains("Comuna: 'Santiago' → 'Concepción'", "Dirección: 'Calle Antigua 1' → 'Calle Nueva 2'");
+
+        req.setComuna("Santiago"); // Santiago no es del Biobío
+        assertThatThrownBy(() -> service.actualizarPerfil(new UsuarioActual(1L, "yo@duoc.cl", "CLIENTE"), req))
+                .isInstanceOf(BadRequestException.class);
     }
 }

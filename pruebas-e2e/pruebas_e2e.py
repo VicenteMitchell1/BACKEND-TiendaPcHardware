@@ -6,12 +6,16 @@ fase = principal (por defecto) | caida | tras_caida | reinicio
 import base64, hashlib, hmac, json, sys, threading, time, urllib.request, urllib.error
 
 GW = "http://localhost:8080/api/v1"
+EUREKA = "http://localhost:8761"
+APPS = ["GATEWAY-API", "USUARIO-SERVICE", "CATEGORIA-SERVICE", "PRODUCTO-SERVICE", "BOLETA-SERVICE", "DETALLE-SERVICE"]
 SVC = {"usuario": "http://localhost:8081", "categoria": "http://localhost:8082",
        "producto": "http://localhost:8083", "boleta": "http://localhost:8084",
        "detalle": "http://localhost:8085"}
 SECRET_ANTIGUO_REPO = "dG9rZW5TZWNyZXRLZXlTb2Z0d2FyZVRpZW5kYTIwMjZQY0hhcmR3YXJlU2VjdXJpdHk="
 U = str(int(time.time()))[-6:]
 RES = []
+# Domicilio obligatorio al crear o registrar cuentas (Anexo 1)
+DOM = {"region": "Región Metropolitana de Santiago", "comuna": "Maipú", "direccion": "Av. Pajaritos 2450"}
 
 
 def req(method, url, body=None, token=None, headers=None, raw=None):
@@ -72,10 +76,35 @@ def comprar(tok, items, extra=None):
     return req("POST", GW + "/boletas", body, tok)
 
 
+def eureka_apps():
+    """Aplicaciones registradas en Eureka con al menos una instancia UP."""
+    st, b = req("GET", EUREKA + "/eureka/apps")
+    if st != 200 or not isinstance(b, dict):
+        return st, set()
+    apps = b.get("applications", {}).get("application", [])
+    return st, {a["name"] for a in apps if any(i.get("status") == "UP" for i in a.get("instance", []))}
+
+
+def esperar_eureka(app, presente, segundos=60):
+    """Espera hasta que `app` aparezca (o desaparezca) del registro de Eureka."""
+    limite = time.time() + segundos
+    while time.time() < limite:
+        if (app in eureka_apps()[1]) == presente:
+            return True
+        time.sleep(2)
+    return False
+
+
 def principal():
     # ---------- R: requerimientos de la rúbrica / instrucciones ----------
     st, _ = req("GET", "http://localhost:8080/v3/api-docs")
     chk("R01", "Swagger del gateway disponible", st == 200, 200, st)
+    # ---------- K: descubrimiento de servicios con Eureka ----------
+    st, _ = req("GET", EUREKA + "/actuator/health")
+    chk("K1", "Servidor Eureka arriba (http://localhost:8761)", st == 200, 200, st)
+    st, registradas = eureka_apps()
+    for app in APPS:
+        chk("K2", f"{app} registrada en Eureka (UP)", app in registradas, "UP", "UP" if app in registradas else f"{st} no registrada")
     st, adm, b = login("admin@duoc.cl", "admin")
     chk("R02", "Login ADMIN", st == 200 and adm, "200 + token", st)
     st, ven, _ = login("vendedor@duoc.cl", "vendedor")
@@ -103,7 +132,7 @@ def principal():
     chk("R08", "CRUD producto: eliminar", st == 204, 204, st)
     st, _ = req("GET", f"{GW}/productos/999999")
     chk("R08", "Producto inexistente devuelve 404", st == 404, 404, st)
-    st, u = req("POST", GW + "/usuarios", {"email": f"u{U}@test.cl", "password": "xxxx", "nombre": "U", "rol": "VENDEDOR"}, adm)
+    st, u = req("POST", GW + "/usuarios", {"email": f"u{U}@test.cl", "password": "xxxx", "nombre": "U", "rol": "VENDEDOR", **DOM}, adm)
     uid = u.get("id") if isinstance(u, dict) else None
     chk("R09", "CRUD usuario: crear", st == 201, 201, st)
     st, _ = req("PUT", f"{GW}/usuarios/{uid}", {"email": f"u{U}@test.cl", "nombre": "U2"}, adm)
@@ -170,13 +199,13 @@ def principal():
     chk("E3", "CLIENTE NO lista todos los detalles", st == 403, 403, st)
 
     email = f"nuevo{U}@test.cl"
-    st, b = req("POST", GW + "/auth/register", {"email": email, "password": "Clave123", "nombre": "Nuevo"})
+    st, b = req("POST", GW + "/auth/register", {"email": email, "password": "Clave123", "nombre": "Nuevo", **DOM})
     chk("E4", "Registro devuelve 201 con token", st == 201 and isinstance(b, dict) and b.get("token") and b.get("rol") == "CLIENTE", "201 + token CLIENTE", st)
     st2, _, _ = login(email, "Clave123")
     chk("E4", "El usuario registrado puede iniciar sesión", st2 == 200, 200, st2)
-    st, b = req("POST", GW + "/auth/register", {"email": email, "password": "xxxx", "nombre": "N"})
+    st, b = req("POST", GW + "/auth/register", {"email": email, "password": "xxxx", "nombre": "N", **DOM})
     chk("E4", "Registro con email duplicado -> 409", st == 409, 409, st)
-    st, b = req("POST", GW + "/auth/register", {"email": f"esc{U}@test.cl", "password": "xxxx", "nombre": "N", "rol": "ADMIN"})
+    st, b = req("POST", GW + "/auth/register", {"email": f"esc{U}@test.cl", "password": "xxxx", "nombre": "N", "rol": "ADMIN", **DOM})
     chk("E4", "El registro público ignora rol=ADMIN", isinstance(b, dict) and b.get("rol") == "CLIENTE", "CLIENTE", (b or {}).get("rol") if isinstance(b, dict) else b)
 
     for nombre, url in SVC.items():
@@ -273,7 +302,7 @@ def principal():
     st, _ = req("PATCH", GW + "/productos/1", {}, adm)
     chk("E24", "Método no soportado -> 405", st == 405, 405, st)
 
-    st, u = req("POST", GW + "/usuarios", {"email": f"inactivo{U}@test.cl", "password": "x1x1", "nombre": "I"}, adm)
+    st, u = req("POST", GW + "/usuarios", {"email": f"inactivo{U}@test.cl", "password": "x1x1", "nombre": "I", **DOM}, adm)
     req("PUT", f"{GW}/usuarios/{u['id']}", {"email": f"inactivo{U}@test.cl", "nombre": "I", "activo": False}, adm)
     st, _, b = login(f"inactivo{U}@test.cl", "x1x1")
     chk("E14", "Usuario desactivado NO puede iniciar sesión -> 403", st == 403, 403, f"{st} {err(b)}")
@@ -332,6 +361,33 @@ def principal():
     st, _ = req("DELETE", f"{GW}/cupones/{idc}", token=adm)
     chk("F2", "ADMIN elimina cupón -> 204", st == 204, 204, st)
 
+    # ---------- N: entrega final (domicilio del usuario, stock crítico, historial de compras) ----------
+    st, b = req("POST", GW + "/auth/register", {"email": f"sindom{U}@test.cl", "password": "xxxx", "nombre": "N"})
+    chk("N1", "Registro sin domicilio -> 400", st == 400, 400, f"{st} {err(b)}")
+    st, b = req("POST", GW + "/auth/register", {"email": f"otra{U}@test.cl", "password": "xxxx", "nombre": "N",
+                                                "region": "Región Metropolitana de Santiago", "comuna": "Viña del Mar", "direccion": "Calle 1"})
+    chk("N1", "Registro con comuna de otra región -> 400", st == 400 and "no pertenece" in str(err(b)), 400, f"{st} {err(b)}")
+    st, me = req("GET", GW + "/usuarios/me", token=login(f"nuevo{U}@test.cl", "Clave123")[1])
+    ok = isinstance(me, dict) and me.get("comuna") == "Maipú" and me.get("direccion") == "Av. Pajaritos 2450"
+    chk("N2", "El perfil devuelve el domicilio registrado", st == 200 and ok, "Maipú", f"{st} {me.get('comuna') if isinstance(me, dict) else me}")
+    st, p = req("POST", GW + "/productos", {"sku": "SC-" + U, "nombre": "Crítico " + U, "precio": 1000, "stock": 3,
+                                             "stockCritico": 5, "idCategoria": 1}, adm)
+    psc = p.get("id") if isinstance(p, dict) else None
+    chk("N3", "Producto con stock crítico se crea marcado como crítico", st == 201 and isinstance(p, dict) and p.get("critico") is True, "201 critico", f"{st} {p.get('critico') if isinstance(p, dict) else p}")
+    st, lst = req("GET", GW + "/productos/criticos", token=adm)
+    chk("N3", "ADMIN lista productos críticos (incluye el nuevo)", st == 200 and any(x.get("id") == psc for x in lst), 200, st)
+    st1, _ = req("GET", GW + "/productos/criticos", token=ven)
+    st2, _ = req("GET", GW + "/productos/criticos")
+    chk("N3", "Productos críticos: VENDEDOR 403 y sin sesión 401", st1 == 403 and st2 == 401, "403/401", f"{st1}/{st2}")
+    req("DELETE", f"{GW}/productos/{psc}", token=adm)
+    id_cli = jwt_payload(cli)["userId"]
+    st, bs = req("GET", f"{GW}/boletas/usuario/{id_cli}", token=adm)
+    ok = isinstance(bs, list) and len(bs) > 0 and all(x.get("idUsuario") == id_cli for x in bs)
+    chk("N4", "ADMIN ve el historial de compras de un cliente", st == 200 and ok, "200 con boletas", f"{st} {len(bs) if isinstance(bs, list) else bs}")
+    st1, _ = req("GET", f"{GW}/boletas/usuario/{id_cli}", token=ven)
+    st2, _ = req("GET", f"{GW}/boletas/usuario/{id_cli}", token=cli)
+    chk("N4", "Historial de compras: VENDEDOR y CLIENTE -> 403", st1 == 403 and st2 == 403, "403/403", f"{st1}/{st2}")
+
     with open("estado.json", "w") as f:
         json.dump({"adm": adm, "cli": cli, "pc": pc, "U": U}, f)
 
@@ -339,6 +395,8 @@ def principal():
 def caida():
     est = json.load(open("estado.json"))
     adm, cli = est["adm"], est["cli"]
+    salio = esperar_eureka("DETALLE-SERVICE", False)
+    chk("K3", "detalle-service detenido sale del registro de Eureka", salio, "fuera", "fuera" if salio else "sigue registrado")
     st, p = crear_producto(adm, "D-" + est["U"], 5)
     pd = p["id"]
     st, b = comprar(cli, [(pd, 2)])
@@ -350,6 +408,8 @@ def caida():
 
 def tras_caida():
     est = json.load(open("estado.json"))
+    volvio = esperar_eureka("DETALLE-SERVICE", True, 120)
+    chk("K4", "detalle-service reiniciado vuelve a registrarse en Eureka", volvio, "UP", "UP" if volvio else "no registrado")
     st, bs = req("GET", GW + "/boletas", token=est["adm"])
     sin = [x["numeroBoleta"] for x in bs if not x["detalles"]] if isinstance(bs, list) else bs
     chk("E8", "No existen boletas sin detalles", st == 200 and sin == [], "0", f"{st} {sin}")

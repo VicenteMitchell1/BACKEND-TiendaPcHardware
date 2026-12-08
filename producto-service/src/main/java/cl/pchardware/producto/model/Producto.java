@@ -37,6 +37,10 @@ public class Producto {
     @Column(name = "stock", nullable = false)
     private Integer stock;
 
+    /** Opcional: cuando el stock llega a este valor o baja de él, el producto se considera crítico. */
+    @Column(name = "stock_critico")
+    private Integer stockCritico;
+
     @Column(name = "imagen", length = 255)
     private String imagen;
 

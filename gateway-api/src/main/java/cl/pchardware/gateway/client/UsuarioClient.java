@@ -22,7 +22,7 @@ public class UsuarioClient {
 
     private final RestTemplate restTemplate;
 
-    @Value("${services.usuario-url:http://localhost:8081}")
+    @Value("${services.usuario-url:http://usuario-service}")
     private String usuarioUrl;
 
     /** 401 si las credenciales no coinciden; 403 si la cuenta está desactivada. */

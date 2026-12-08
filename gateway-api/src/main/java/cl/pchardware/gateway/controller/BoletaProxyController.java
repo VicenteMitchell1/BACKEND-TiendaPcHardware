@@ -30,7 +30,7 @@ public class BoletaProxyController {
 
     private final ProxyService proxy;
 
-    @Value("${services.boleta-url:http://localhost:8084}")
+    @Value("${services.boleta-url:http://boleta-service}")
     private String boletaUrl;
 
     @GetMapping
@@ -45,6 +45,13 @@ public class BoletaProxyController {
     @ApiResponse(responseCode = "200", content = @Content(array = @ArraySchema(schema = @Schema(implementation = BoletaDocs.Response.class))))
     public ResponseEntity<String> findMisBoletas() {
         return proxy.get(boletaUrl + "/boletas/mis-boletas");
+    }
+
+    @GetMapping("/usuario/{idUsuario}")
+    @Operation(summary = "Historial de compras de un usuario (ADMIN)", security = @SecurityRequirement(name = "bearerAuth"))
+    @ApiResponse(responseCode = "200", content = @Content(array = @ArraySchema(schema = @Schema(implementation = BoletaDocs.Response.class))))
+    public ResponseEntity<String> findByUsuario(@PathVariable Long idUsuario) {
+        return proxy.get(boletaUrl + "/boletas/usuario/" + idUsuario);
     }
 
     @GetMapping("/{id}")

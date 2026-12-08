@@ -20,7 +20,7 @@ public class ProductoClient {
 
     private final RestTemplate restTemplate;
 
-    @Value("${services.producto-url:http://localhost:8083}")
+    @Value("${services.producto-url:http://producto-service}")
     private String productoUrl;
 
     /** Cantidad de productos asociados a la categoría. */

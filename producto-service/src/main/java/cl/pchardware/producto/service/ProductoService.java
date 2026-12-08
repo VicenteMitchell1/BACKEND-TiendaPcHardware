@@ -33,6 +33,12 @@ public class ProductoService {
         return repo.findByActivoTrue().stream().map(this::toResponse).toList();
     }
 
+    /** Listado de productos críticos (Anexo 1, Figura 10): stock igual o inferior al stock crítico. */
+    @Transactional(readOnly = true)
+    public List<ProductoResponse> findCriticos() {
+        return repo.findCriticos().stream().map(this::toResponse).toList();
+    }
+
     @Transactional(readOnly = true)
     public ProductoResponse findById(Long id) {
         return toResponse(buscar(id));
@@ -134,12 +140,17 @@ public class ProductoService {
         p.setPrecio(req.getPrecio());
         p.setPrecioAnterior(req.getPrecioAnterior());
         p.setStock(req.getStock());
+        p.setStockCritico(req.getStockCritico());
         p.setImagen(req.getImagen());
         p.setEsOferta(Boolean.TRUE.equals(req.getEsOferta()));
         p.setPorcentajeDescuento(req.getPorcentajeDescuento());
         p.setActivo(req.getActivo() == null || req.getActivo());
         p.setIdCategoria(req.getIdCategoria());
         p.setNombreCategoria(nombreCategoria);
+    }
+
+    static boolean esCritico(Producto p) {
+        return p.getStockCritico() != null && p.getStock() != null && p.getStock() <= p.getStockCritico();
     }
 
     private ProductoResponse toResponse(Producto p) {
@@ -153,6 +164,8 @@ public class ProductoService {
                 .precio(p.getPrecio())
                 .precioAnterior(p.getPrecioAnterior())
                 .stock(p.getStock())
+                .stockCritico(p.getStockCritico())
+                .critico(esCritico(p))
                 .imagen(p.getImagen())
                 .esOferta(p.getEsOferta())
                 .porcentajeDescuento(p.getPorcentajeDescuento())

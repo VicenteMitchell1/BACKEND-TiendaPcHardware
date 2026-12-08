@@ -27,7 +27,7 @@ public class CategoriaProxyController {
 
     private final ProxyService proxy;
 
-    @Value("${services.categoria-url:http://localhost:8082}")
+    @Value("${services.categoria-url:http://categoria-service}")
     private String categoriaUrl;
 
     @GetMapping

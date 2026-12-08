@@ -1,0 +1,30 @@
+server:
+  port: 8761
+
+spring:
+  application:
+    name: eureka-server
+
+eureka:
+  # Datos que muestra el panel en "System Status"
+  environment: pc-hardware
+  datacenter: local
+  instance:
+    hostname: ${EUREKA_HOSTNAME:localhost}
+  client:
+    # Es el propio servidor: no se registra a sí mismo ni descarga el registro.
+    register-with-eureka: false
+    fetch-registry: false
+  server:
+    # Entorno académico con pocas instancias: sin autopreservación, una instancia caída
+    # sale del registro en segundos y el panel muestra el estado real.
+    enable-self-preservation: false
+    eviction-interval-timer-in-ms: 5000
+    response-cache-update-interval-ms: 3000
+
+# Sólo el estado de salud (lo usa el healthcheck de Docker).
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

@@ -29,6 +29,10 @@ public class ProductoRequest {
     @Min(value = 0, message = "El stock no puede ser negativo")
     private Integer stock;
 
+    /** Opcional (Anexo 1): entero desde 0; con stock igual o inferior se muestra una alerta. */
+    @Min(value = 0, message = "El stock crítico no puede ser negativo")
+    private Integer stockCritico;
+
     private String imagen;
     private Boolean esOferta;
 

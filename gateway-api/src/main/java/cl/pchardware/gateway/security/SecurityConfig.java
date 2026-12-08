@@ -51,6 +51,8 @@ public class SecurityConfig {
                 .accessDeniedHandler((req, res, ex) ->
                         escribirError(res, HttpServletResponse.SC_FORBIDDEN, "Acceso denegado: su rol no tiene permiso para esta operación.")))
             .authorizeHttpRequests(auth -> auth
+                // Excepciones a las lecturas públicas (deben ir antes de la regla GET /productos/**)
+                .requestMatchers(HttpMethod.GET, "/api/v1/productos/criticos").hasRole("ADMIN")
                 // Públicos
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/register",
                         "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
@@ -66,6 +68,7 @@ public class SecurityConfig {
                 // Boletas
                 .requestMatchers(HttpMethod.GET, "/api/v1/boletas").hasAnyRole(PERSONAL)
                 .requestMatchers(HttpMethod.GET, "/api/v1/boletas/mis-boletas").hasAnyRole(TODOS)
+                .requestMatchers(HttpMethod.GET, "/api/v1/boletas/usuario/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/v1/boletas/**").hasAnyRole(TODOS) // propiedad validada en boleta-service
                 .requestMatchers(HttpMethod.POST, "/api/v1/boletas").hasAnyRole(TODOS)
                 .requestMatchers("/api/v1/boletas/**").hasRole("ADMIN")

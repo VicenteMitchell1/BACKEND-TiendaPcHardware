@@ -80,6 +80,11 @@ class SeguridadGatewayIntegrationTest {
             "POST,   /api/v1/productos,           ADMIN,    200",
             "PUT,    /api/v1/categorias/1,        VENDEDOR, 403",
             "DELETE, /api/v1/categorias/1,        ADMIN,    200",
+            // Productos críticos: excepción a la lectura pública, sólo ADMIN
+            "GET,    /api/v1/productos/criticos,  ANONIMO,  401",
+            "GET,    /api/v1/productos/criticos,  CLIENTE,  403",
+            "GET,    /api/v1/productos/criticos,  VENDEDOR, 403",
+            "GET,    /api/v1/productos/criticos,  ADMIN,    200",
             // Usuarios: sólo ADMIN
             "GET,    /api/v1/usuarios,            ANONIMO,  401",
             "GET,    /api/v1/usuarios,            CLIENTE,  403",
@@ -99,6 +104,10 @@ class SeguridadGatewayIntegrationTest {
             "GET,    /api/v1/boletas,             VENDEDOR, 200",
             "GET,    /api/v1/boletas/mis-boletas, CLIENTE,  200",
             "GET,    /api/v1/boletas/1,           CLIENTE,  200",
+            // Historial de compras de un usuario: sólo ADMIN
+            "GET,    /api/v1/boletas/usuario/5,   CLIENTE,  403",
+            "GET,    /api/v1/boletas/usuario/5,   VENDEDOR, 403",
+            "GET,    /api/v1/boletas/usuario/5,   ADMIN,    200",
             "POST,   /api/v1/boletas,             ANONIMO,  401",
             "POST,   /api/v1/boletas,             CLIENTE,  200",
             "PUT,    /api/v1/boletas/1,           VENDEDOR, 403",

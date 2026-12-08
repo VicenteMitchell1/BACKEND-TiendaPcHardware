@@ -27,7 +27,7 @@ public class ProductoProxyController {
 
     private final ProxyService proxy;
 
-    @Value("${services.producto-url:http://localhost:8083}")
+    @Value("${services.producto-url:http://producto-service}")
     private String productoUrl;
 
     @GetMapping
@@ -42,6 +42,14 @@ public class ProductoProxyController {
     @ApiResponse(responseCode = "200", content = @Content(array = @ArraySchema(schema = @Schema(implementation = ProductoDocs.Response.class))))
     public ResponseEntity<String> findActivos() {
         return proxy.get(productoUrl + "/productos/activos");
+    }
+
+    @GetMapping("/criticos")
+    @Operation(summary = "Listar productos activos con stock igual o inferior a su stock crítico (ADMIN)",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @ApiResponse(responseCode = "200", content = @Content(array = @ArraySchema(schema = @Schema(implementation = ProductoDocs.Response.class))))
+    public ResponseEntity<String> findCriticos() {
+        return proxy.get(productoUrl + "/productos/criticos");
     }
 
     @GetMapping("/{id}")

@@ -1,12 +1,15 @@
-# Arquitectura completa: MySQL + 5 microservicios + API Gateway.
+# Arquitectura completa: MySQL + servidor Eureka + 5 microservicios + API Gateway.
 # Requisito: archivo .env con los secretos (ejecute .\setup-env.ps1 o copie .env.example a .env).
 # Sólo el gateway (8080) queda accesible desde fuera; los microservicios viven en la red interna.
+# Cada servicio se registra en Eureka y ubica a los demás por su nombre lógico (sin URLs fijas).
 
 x-microservicio: &microservicio
   restart: unless-stopped
   networks: [pchw-net]
   depends_on:
     mysql:
+      condition: service_healthy
+    eureka-server:
       condition: service_healthy
 
 x-entorno-comun: &entorno-comun
@@ -19,8 +22,26 @@ x-entorno-comun: &entorno-comun
   DB_USER: pchw
   DB_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD en .env (ver .env.example)}
   INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Defina INTERNAL_API_KEY en .env (ver .env.example)}
+  EUREKA_URL: http://eureka-server:8761/eureka/
 
 services:
+  eureka-server:
+    build: ./eureka-server
+    container_name: pchw-eureka-server
+    restart: unless-stopped
+    environment:
+      TZ: America/Santiago
+    ports:
+      # Panel de Eureka sólo en la máquina local: http://localhost:8761
+      - "127.0.0.1:8761:8761"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8761/actuator/health | grep -q UP"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+    networks: [pchw-net]
+
   mysql:
     image: mysql:8.4
     container_name: pchw-mysql
@@ -58,7 +79,6 @@ services:
     container_name: pchw-categoria-service
     environment:
       <<: *entorno-comun
-      SERVICES_PRODUCTO_URL: http://producto-service:8083
     expose: ["8082"]
 
   producto-service:
@@ -67,7 +87,6 @@ services:
     container_name: pchw-producto-service
     environment:
       <<: *entorno-comun
-      SERVICES_CATEGORIA_URL: http://categoria-service:8082
     expose: ["8083"]
 
   boleta-service:
@@ -76,8 +95,6 @@ services:
     container_name: pchw-boleta-service
     environment:
       <<: *entorno-comun
-      SERVICES_PRODUCTO_URL: http://producto-service:8083
-      SERVICES_DETALLE_URL: http://detalle-service:8085
     expose: ["8084"]
 
   detalle-service:
@@ -95,15 +112,12 @@ services:
     environment:
       <<: *entorno-comun
       JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET en .env (ver .env.example)}
-      SERVICES_USUARIO_URL: http://usuario-service:8081
-      SERVICES_CATEGORIA_URL: http://categoria-service:8082
-      SERVICES_PRODUCTO_URL: http://producto-service:8083
-      SERVICES_BOLETA_URL: http://boleta-service:8084
-      SERVICES_DETALLE_URL: http://detalle-service:8085
     ports:
       - "8080:8080"
     depends_on:
       mysql:
+        condition: service_healthy
+      eureka-server:
         condition: service_healthy
       usuario-service:
         condition: service_started

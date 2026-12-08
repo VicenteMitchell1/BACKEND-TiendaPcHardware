@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -88,6 +89,7 @@ public class UsuarioService {
             throw new BadRequestException("La contraseña es obligatoria al crear un usuario.");
         }
         String email = normalizarEmail(req.getEmail());
+        Regiones.Domicilio dom = Regiones.validar(req.getRegion(), req.getComuna(), req.getDireccion());
         validarEmailDisponible(email);
         Usuario u = repo.save(Usuario.builder()
                 .email(email)
@@ -97,6 +99,8 @@ public class UsuarioService {
                 .rut(textoOVacio(req.getRut()))
                 .rol(StringUtils.hasText(req.getRol()) ? parseRol(req.getRol()) : Rol.CLIENTE)
                 .activo(req.getActivo() == null || req.getActivo())
+                .fechaNacimiento(req.getFechaNacimiento())
+                .region(dom.region()).comuna(dom.comuna()).direccion(dom.direccion())
                 .build());
         registrar(u, autor, AccionHistorial.CREACION, "Rol: " + u.getRol() + (u.getActivo() ? "" : " (inactivo)"));
         return toResponse(u);
@@ -106,6 +110,7 @@ public class UsuarioService {
     @Transactional
     public UsuarioInternalDTO register(RegisterRequest req) {
         String email = normalizarEmail(req.getEmail());
+        Regiones.Domicilio dom = Regiones.validar(req.getRegion(), req.getComuna(), req.getDireccion());
         validarEmailDisponible(email);
         Usuario u = repo.save(Usuario.builder()
                 .email(email)
@@ -114,6 +119,8 @@ public class UsuarioService {
                 .apellido(textoOVacio(req.getApellido()))
                 .rut(textoOVacio(req.getRut()))
                 .rol(Rol.CLIENTE).activo(true)
+                .fechaNacimiento(req.getFechaNacimiento())
+                .region(dom.region()).comuna(dom.comuna()).direccion(dom.direccion())
                 .build());
         registrar(u, new UsuarioActual(u.getId(), u.getEmail(), u.getRol().name()), AccionHistorial.REGISTRO,
                 "Registro desde la tienda");
@@ -161,6 +168,7 @@ public class UsuarioService {
             cambios.texto("Estado", estado(u.getActivo()), estado(req.getActivo()));
             u.setActivo(req.getActivo());
         }
+        aplicarDatosPersonales(u, req.getFechaNacimiento(), req.getRegion(), req.getComuna(), req.getDireccion(), cambios);
         Usuario guardado = repo.save(u);
         if (cambios.hay()) registrar(guardado, emailAnterior, autor, AccionHistorial.EDICION, cambios.toString());
         return toResponse(guardado);
@@ -192,7 +200,7 @@ public class UsuarioService {
         return toResponse(buscarPropio(actual));
     }
 
-    /** El usuario cambia su nombre, apellido y email. El rol, el estado y el RUT no se editan aquí. */
+    /** El usuario cambia su nombre, apellido, email, fecha de nacimiento y domicilio. El rol, el estado y el RUT no se editan aquí. */
     @Transactional
     public UsuarioResponse actualizarPerfil(UsuarioActual actual, PerfilRequest req) {
         Usuario u = buscarPropio(actual);
@@ -203,6 +211,7 @@ public class UsuarioService {
         u.setNombre(req.getNombre().trim());
         cambios.texto("Apellido", u.getApellido(), textoOVacio(req.getApellido()));
         u.setApellido(textoOVacio(req.getApellido()));
+        aplicarDatosPersonales(u, req.getFechaNacimiento(), req.getRegion(), req.getComuna(), req.getDireccion(), cambios);
         Usuario guardado = repo.save(u);
         if (cambios.hay()) registrar(guardado, emailAnterior, actual, AccionHistorial.EDICION, cambios.toString());
         return toResponse(guardado);
@@ -241,6 +250,32 @@ public class UsuarioService {
             cambios.texto("Email", u.getEmail(), email);
             u.setEmail(email);
         }
+    }
+
+    /**
+     * Fecha de nacimiento y domicilio en una edición. Un campo que no viene (null) conserva su valor:
+     * así un cliente que sólo envía nombre y email no borra el domicilio. Si viene alguno de los tres
+     * campos del domicilio, se exigen y validan los tres juntos.
+     */
+    private void aplicarDatosPersonales(Usuario u, LocalDate fechaNacimiento, String region, String comuna,
+                                        String direccion, Cambios cambios) {
+        if (fechaNacimiento != null) {
+            cambios.texto("Fecha de nacimiento", texto(u.getFechaNacimiento()), texto(fechaNacimiento));
+            u.setFechaNacimiento(fechaNacimiento);
+        }
+        if (region != null || comuna != null || direccion != null) {
+            Regiones.Domicilio dom = Regiones.validar(region, comuna, direccion);
+            cambios.texto("Región", u.getRegion(), dom.region());
+            cambios.texto("Comuna", u.getComuna(), dom.comuna());
+            cambios.texto("Dirección", u.getDireccion(), dom.direccion());
+            u.setRegion(dom.region());
+            u.setComuna(dom.comuna());
+            u.setDireccion(dom.direccion());
+        }
+    }
+
+    private static String texto(LocalDate fecha) {
+        return fecha == null ? "" : fecha.toString();
     }
 
     private void validarEmailDisponible(String email) {
@@ -307,7 +342,10 @@ public class UsuarioService {
                 .id(u.getId()).email(u.getEmail())
                 .nombre(u.getNombre()).apellido(u.getApellido())
                 .rut(u.getRut()).rol(u.getRol().name())
-                .activo(u.getActivo()).build();
+                .activo(u.getActivo())
+                .fechaNacimiento(u.getFechaNacimiento())
+                .region(u.getRegion()).comuna(u.getComuna()).direccion(u.getDireccion())
+                .build();
     }
 
     private static HistorialResponse toResponse(HistorialUsuario h) {

@@ -134,4 +134,53 @@ class StockIntegrationTest {
         mvc.perform(get("/productos/categoria/5/total").header(KEY, VALOR))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.total").isNumber());
     }
+
+    // ------------------------------------------------------------------ stock crítico (Anexo 1)
+
+    private Producto conCritico(int stock, Integer critico, boolean activo) {
+        return repo.save(Producto.builder().sku("SC-" + UUID.randomUUID()).nombre("Crítico").precio(1000)
+                .stock(stock).stockCritico(critico).activo(activo).esOferta(false).idCategoria(1L).nombreCategoria("Test").build());
+    }
+
+    @Test
+    @DisplayName("Productos críticos: stock igual o inferior al crítico, sólo activos y con crítico definido")
+    void listadoCriticos() throws Exception {
+        Producto bajo = conCritico(2, 5, true);
+        Producto justo = conCritico(5, 5, true);
+        Producto sobre = conCritico(6, 5, true);
+        Producto sinCritico = conCritico(0, null, true);
+        Producto inactivo = conCritico(1, 5, false);
+
+        List<Long> ids = service.findCriticos().stream().map(r -> r.getId()).toList();
+
+        assertThat(ids).contains(bajo.getId(), justo.getId())
+                .doesNotContain(sobre.getId(), sinCritico.getId(), inactivo.getId());
+        assertThat(ids.indexOf(bajo.getId())).isLessThan(ids.indexOf(justo.getId())); // el más urgente primero
+        assertThat(service.findById(justo.getId()).getCritico()).isTrue();
+        assertThat(service.findById(sobre.getId()).getCritico()).isFalse();
+        assertThat(service.findById(sinCritico.getId()).getCritico()).isFalse();
+
+        mvc.perform(get("/productos/criticos").header(KEY, VALOR))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + bajo.getId() + ")].critico").value(true));
+    }
+
+    @Test
+    @DisplayName("Una venta que deja el stock en el nivel crítico hace aparecer el producto en el listado")
+    void ventaVuelveCritico() {
+        Producto p = conCritico(6, 5, true);
+        assertThat(service.findCriticos()).noneMatch(r -> r.getId().equals(p.getId()));
+
+        service.descontarStock(compra(p.getId(), 1));
+
+        assertThat(service.findCriticos()).anyMatch(r -> r.getId().equals(p.getId()));
+    }
+
+    @Test
+    @DisplayName("Stock crítico negativo -> 400")
+    void criticoNegativo() throws Exception {
+        mvc.perform(post("/productos").header(KEY, VALOR).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sku\":\"NEG-1\",\"nombre\":\"X\",\"precio\":1,\"stock\":1,\"stockCritico\":-1,\"idCategoria\":1}"))
+                .andExpect(status().isBadRequest());
+    }
 }
