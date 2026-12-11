@@ -1,7 +1,7 @@
 # Guía de Ejecución del Proyecto en un PC Nuevo
-## PC Hardware Store - Control 3 Fullstack II (DSY1104)
+## PC Hardware Store - Evaluación Final Transversal Fullstack II (DSY1104)
 
-Esta guía detalla los pasos para clonar, instalar y poner en marcha el proyecto completo (Frontend React + Arquitectura de 6 Microservicios Spring Boot) en cualquier computadora nueva desde cero.
+Esta guía detalla los pasos para clonar, instalar y poner en marcha el proyecto completo (Frontend React + API Gateway y 5 microservicios Spring Boot registrados en un servidor Eureka) en cualquier computadora nueva desde cero.
 
 ---
 
@@ -34,7 +34,7 @@ Coloca ambos proyectos en una carpeta de tu preferencia (por ejemplo `C:\proyect
 ```text
 C:\proyectos\
 ├── pcHardware-FRONTEND\       (código frontend descomprimido de 07)
-└── pcHardware-MICROSERVICES\  (código microservicios descomprimido de 08)
+└── BACKEND-TiendaPcHardware\  (código backend descomprimido de 08)
 ```
 
 ---
@@ -45,9 +45,9 @@ Tienes dos alternativas de despliegue según el entorno:
 
 ### Opción A: Con Docker (Recomendado si tienes Docker Desktop)
 
-1. Abre una consola de **PowerShell** en `pcHardware-MICROSERVICES` y genera el archivo de secretos `.env` (sólo la primera vez):
+1. Abre una consola de **PowerShell** en `BACKEND-TiendaPcHardware` y genera el archivo de secretos `.env` (sólo la primera vez):
    ```powershell
-   cd C:\proyectos\pcHardware-MICROSERVICES
+   cd C:\proyectos\BACKEND-TiendaPcHardware
    .\setup-env.ps1
    ```
    *(Alternativa manual: copiar `.env.example` como `.env` y completar los valores. El archivo `.env` nunca se sube a GitHub.)*
@@ -55,30 +55,33 @@ Tienes dos alternativas de despliegue según el entorno:
    ```powershell
    docker compose up -d --build
    ```
-3. Docker descargará las imágenes base, compilará y levantará 7 contenedores en la red interna `pchw-net`:
+3. Docker descargará las imágenes base, compilará y levantará 8 contenedores en la red interna `pchw-net`:
    - `mysql` (sólo accesible desde este PC en `127.0.0.1:3307`)
+   - `eureka-server` (registro y descubrimiento de servicios; panel en [http://localhost:8761](http://localhost:8761), sólo desde este PC)
    - `gateway-api` (Puerto `8080`, **único puerto publicado**)
-   - `usuario-service`, `categoria-service`, `producto-service`, `boleta-service`, `detalle-service` (puertos 8081-8085, sólo dentro de la red de Docker)
+   - `usuario-service`, `categoria-service`, `producto-service`, `boleta-service`, `detalle-service` (puertos 8081-8085, sólo dentro de la red de Docker; se registran en Eureka y se llaman entre sí por su nombre)
+
+4. **Verificación:** `docker compose ps` debe mostrar MySQL y Eureka como `healthy` y los demás como `Up`. En el panel de Eureka deben aparecer `GATEWAY-API` y los cinco microservicios con estado `UP` (tardan unos segundos en registrarse).
 
 ---
 
 ### Opción B: Con Java 25 y PowerShell (Sin Docker)
 
-1. Abre una consola de **PowerShell** en `pcHardware-MICROSERVICES`.
+1. Abre una consola de **PowerShell** en `BACKEND-TiendaPcHardware`.
 2. *(Opcional)* Si `java` no está en tu variable de entorno PATH, indica la ruta de tu JDK:
    ```powershell
    $env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-25.0.x"
    ```
-3. Compila los 6 microservicios (descargará dependencias, ejecutará las pruebas y empaquetará los `.jar`):
+3. Compila los 7 módulos: Eureka, el gateway y los 5 microservicios (descargará dependencias, ejecutará las 173 pruebas y empaquetará los `.jar`):
    ```powershell
-   cd C:\proyectos\pcHardware-MICROSERVICES
+   cd C:\proyectos\BACKEND-TiendaPcHardware
    .\build-all.ps1            # agrega -SkipTests para compilar más rápido
    ```
-4. Inicia todos los servicios en segundo plano (si no existe `.env`, se genera automáticamente; los logs quedan en `.\logs`):
+4. Inicia todos los servicios en segundo plano: primero Eureka y luego el gateway y los microservicios (si no existe `.env`, se genera automáticamente; los logs quedan en `.\logs`):
    ```powershell
    .\start-all.ps1
    ```
-5. **Verificación:** Abre en tu navegador [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html) para ver la documentación interactiva Swagger del API Gateway consolidado.
+5. **Verificación:** Abre en tu navegador [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html) para ver la documentación interactiva Swagger del API Gateway consolidado, y [http://localhost:8761](http://localhost:8761) para ver los servicios registrados en Eureka.
 
 ---
 
@@ -109,12 +112,12 @@ En la pantalla de Login ([http://localhost:5173/login](http://localhost:5173/log
 
 | Rol | Correo Electrónico | Contraseña | Capacidades y Permisos |
 |---|---|---|---|
-| **Administrador** | `admin@duoc.cl` | `admin` | Acceso completo: Dashboard, CRUD de Productos, Categorías, Control de Inventario, Reportes (descarga en CSV) y Administración de Usuarios (edición de cuentas e historial de cambios). |
-| **Vendedor** | `vendedor@duoc.cl` | `vendedor` | Acceso restringido: Consulta de catálogo en modo Solo Lectura y revisión de boletas emitidas. |
+| **Administrador** | `admin@duoc.cl` | `admin` | Acceso completo: Dashboard, CRUD de Productos (con stock crítico), Productos críticos, Reporte de productos, Categorías, Pedidos, Control de Inventario, Reportes (descarga en CSV), Cupones y Administración de Usuarios (edición de cuentas, historial de cambios e historial de compras). |
+| **Vendedor** | `vendedor@duoc.cl` | `vendedor` | Acceso restringido: Consulta de catálogo en modo Solo Lectura, revisión de boletas emitidas y su Perfil. |
 | **Cliente** | `alumno@duoc.cl` | `1234` | Catálogo público, carrito de compras, emisión de boletas y módulo "Mis Compras". |
 | **Cliente 2** | `pancho@gmail.com` | `gamer` | Cuenta cliente con historial previo de órdenes de compra. |
 
-Todas las cuentas tienen **Mi Perfil** (menú del usuario): cambiar nombre, apellido y correo, y cambiar la contraseña ingresando la actual. El RUT no se puede modificar, y el administrador puede editar cualquier cuenta salvo su contraseña.
+Todas las cuentas tienen **Mi Perfil** (menú del usuario; en el panel, opción **Perfil**): cambiar nombre, apellido, correo, fecha de nacimiento y domicilio, y cambiar la contraseña ingresando la actual. El RUT no se puede modificar, y el administrador puede editar cualquier cuenta salvo su contraseña.
 
 ---
 
@@ -131,7 +134,7 @@ Todas las cuentas tienen **Mi Perfil** (menú del usuario): cambiar nombre, apel
     ```powershell
     .\stop-all.ps1
     ```
-    *(Detiene sólo los procesos Java que usan los puertos 8080 al 8085).*
+    *(Detiene sólo los procesos Java que usan los puertos 8080 al 8085 y el 8761 de Eureka).*
 
 ---
 
