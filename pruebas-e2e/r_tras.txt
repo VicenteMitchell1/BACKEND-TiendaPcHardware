@@ -1,3 +1,4 @@
+K4 | OK  | detalle-service reiniciado vuelve a registrarse en Eureka | UP | UP
 E8 | OK  | No existen boletas sin detalles | 0 | 200 []
 
-TOTAL 1 | OK 1 | FALLA 0
+TOTAL 2 | OK 2 | FALLA 0
