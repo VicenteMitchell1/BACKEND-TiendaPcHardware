@@ -1,11 +1,20 @@
 ﻿# ==============================================================================
 # Inicia el servidor Eureka y los 6 microservicios en segundo plano SIN Docker (perfil dev, base H2 en memoria).
 # Eureka arranca primero: los demás se registran en él y se ubican entre sí por nombre.
-# Requisitos: .\build-all.ps1 ejecutado antes y JDK 21. Los secretos se leen de .env
+# Requisitos: .\build-all.ps1 ejecutado antes y JDK 25. Los secretos se leen de .env
 # (si no existe, se genera con setup-env.ps1). Logs en la carpeta logs\.
 # ==============================================================================
 $base = $PSScriptRoot
-$java = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME "bin\java.exe" } else { (Get-Command java -ErrorAction Stop).Source }
+# Java 25 obligatorio: los .jar se compilan para Java 25 y una versión anterior no puede ejecutarlos
+$javaExe = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME "bin\java.exe" } else { (Get-Command java -ErrorAction SilentlyContinue).Source }
+$versionJava = if ($javaExe -and (Test-Path $javaExe)) { (& $javaExe -version 2>&1 | Select-Object -First 1).ToString() } else { "" }
+if ($versionJava -notmatch 'version "(\d+)' -or [int]$Matches[1] -lt 25) {
+    Write-Host "Se requiere JDK 25. Java encontrado: $($versionJava.Trim())" -ForegroundColor Red
+    Write-Host 'Configure JAVA_HOME en esta terminal, por ejemplo:' -ForegroundColor Yellow
+    Write-Host '  $env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-25.0.x"' -ForegroundColor Yellow
+    exit 1
+}
+$java = $javaExe
 
 # 1. Secretos desde .env -> variables de entorno de este proceso (los procesos hijos las heredan)
 $envFile = Join-Path $base ".env"

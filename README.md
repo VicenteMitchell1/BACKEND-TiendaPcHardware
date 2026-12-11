@@ -2,7 +2,7 @@
 
 Backend de la tienda de hardware **PC Hardware** (DSY1104 Desarrollo Fullstack II). Cada una de las **5 entidades del modelo relacional** es un microservicio Spring Boot autónomo con su propia base de datos, y un **API Gateway** centraliza la autenticación JWT, el control de acceso por rol (RBAC) y el enrutamiento.
 
-**Stack:** Java 21 · Spring Boot 3.3.5 · Spring Security · JJWT 0.12 · Spring Data JPA · MySQL 8.4 (H2 en desarrollo) · springdoc-openapi (Swagger) · JUnit 5 + Mockito + JaCoCo · Docker Compose.
+**Stack:** Java 25 · Spring Boot 3.5.16 · Spring Cloud 2025.0.3 (Netflix Eureka + LoadBalancer) · Spring Security · JJWT 0.12 · Spring Data JPA · MySQL 8.4 (H2 en desarrollo) · springdoc-openapi (Swagger) · JUnit 5 + Mockito + JaCoCo · Docker Compose.
 
 ---
 
@@ -93,7 +93,7 @@ MySQL queda disponible sólo en la máquina local en `127.0.0.1:3307` (usuario `
 
 Todos los contenedores usan la hora de Chile (`TZ: America/Santiago`). Las fechas se guardan en MySQL en UTC (la conexión JDBC usa `serverTimezone=UTC`) y la API las entrega en hora de Chile; por eso, al consultar la base directamente, las fechas aparecen 3 horas adelantadas.
 
-### Opción B — Sin Docker (Java 21 + PowerShell, base H2 en memoria)
+### Opción B — Sin Docker (Java 25 + PowerShell, base H2 en memoria)
 ```powershell
 .\build-all.ps1      # compila, ejecuta los tests y genera los .jar (-SkipTests para omitirlos)
 .\start-all.ps1      # crea .env si falta, inicia los 6 servicios y espera a que respondan (logs en .\logs)

@@ -11,8 +11,8 @@ En el equipo nuevo únicamente necesitas contar con el siguiente software base:
 
 1. **Node.js (v18, v20 o superior):**
    - Descarga e instalación: [nodejs.org](https://nodejs.org/) (incluye `npm`).
-2. **Java JDK 21:**
-   - Descarga recomendada: Eclipse Temurin JDK 21 desde [adoptium.net](https://adoptium.net/).
+2. **Java JDK 25:**
+   - Descarga recomendada: Eclipse Temurin JDK 25 desde [adoptium.net](https://adoptium.net/).
    - *(Alternativa)*: **Docker Desktop** si deseas ejecutar la arquitectura contenerizada.
 
 > [!NOTE]
@@ -23,7 +23,7 @@ En el equipo nuevo únicamente necesitas contar con el siguiente software base:
 > - En ambos casos los datos de prueba se siembran automáticamente sólo cuando la base está vacía.
 
 > [!IMPORTANT]
-> Si tienes más de un JDK instalado, `JAVA_HOME` debe apuntar al **JDK 21**: con JDK 22 o superior Lombok no compila con esta versión de Spring Boot.
+> Si tienes más de un JDK instalado, configura `JAVA_HOME` para que apunte al **JDK 25**.
 
 ---
 
@@ -62,12 +62,12 @@ Tienes dos alternativas de despliegue según el entorno:
 
 ---
 
-### Opción B: Con Java 21 y PowerShell (Sin Docker)
+### Opción B: Con Java 25 y PowerShell (Sin Docker)
 
 1. Abre una consola de **PowerShell** en `pcHardware-MICROSERVICES`.
 2. *(Opcional)* Si `java` no está en tu variable de entorno PATH, indica la ruta de tu JDK:
    ```powershell
-   $env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-21.0.x"
+   $env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-25.0.x"
    ```
 3. Compila los 6 microservicios (descargará dependencias, ejecutará las pruebas y empaquetará los `.jar`):
    ```powershell
