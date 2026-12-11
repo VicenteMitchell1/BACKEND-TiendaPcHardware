@@ -6,7 +6,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.3.5</version>
+        <version>3.5.16</version>
         <relativePath/>
     </parent>
     <groupId>cl.pchardware</groupId>
@@ -15,9 +15,9 @@
     <name>eureka-server</name>
     <description>Servidor de descubrimiento (Netflix Eureka) - PC Hardware</description>
     <properties>
-        <java.version>21</java.version>
-        <!-- Línea 2023.0.x de Spring Cloud: la compatible con Spring Boot 3.3 -->
-        <spring-cloud.version>2023.0.6</spring-cloud.version>
+        <java.version>25</java.version>
+        <!-- Línea 2025.0.x de Spring Cloud: compatible con Spring Boot 3.5 -->
+        <spring-cloud.version>2025.0.3</spring-cloud.version>
     </properties>
     <dependencyManagement>
         <dependencies>
